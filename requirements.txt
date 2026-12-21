@@ -1,0 +1,35 @@
+# Python dependencies for the translator app.
+
+# I pinned exact versions rather than leaving them open. A saved Keras model is
+# tied to the version that created it, so if the container installed a newer
+# TensorFlow or Keras version the model could fail to load or behave differently.
+# Pinning means the container reproduces my training environment consistently.
+
+# TensorFlow 2.20.0 and Keras 3.13.2 are the versions used for this project.
+
+# The TensorFlow package is selected according to the container architecture.
+# My Apple Silicon Mac builds a Linux arm64 container, while the hosting platform
+# normally builds Linux x86_64. The environment marker makes pip install only the
+# matching package instead of trying to install an incompatible wheel.
+#
+# tensorflow-cpu is used on x86_64 because the app does not need CUDA or a GPU.
+# tensorflow is used on aarch64 so the same project can run natively on Apple
+# Silicon through Docker instead of forcing slow amd64 emulation.
+tensorflow-cpu==2.20.0; platform_machine == "x86_64"
+tensorflow==2.20.0; platform_machine == "aarch64"
+
+# Explicitly pinning Keras to the version used when the saved model was created.
+keras==3.13.2
+
+# The web framework serving the application.
+flask==3.1.0
+
+# Production WSGI server.
+# Flask's built-in server is intended for development, so Gunicorn serves the
+# application inside Docker and on the hosting platform.
+gunicorn==23.0.0
+
+# NumPy is imported directly by translator.py.
+# I leave it unpinned so TensorFlow can install a compatible NumPy version without
+# creating an unnecessary dependency conflict.
+numpy

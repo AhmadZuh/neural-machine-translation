@@ -1,0 +1,43 @@
+# .dockerignore - files Docker should not copy into the image.
+#
+# Everything in the project folder normally gets sent to Docker when building.
+# Excluding what the app doesnt need makes the build faster and the image
+# smaller, and it stops me accidentally baking local junk or secrets into a
+# container that gets pushed to a public registry.
+
+# Python cache and build artifacts, regenerated automatically and never needed
+__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+
+# Virtual environments. These hold my local machine's installed packages, which
+# would conflict with the ones pip installs inside the container
+venv/
+env/
+.venv/
+
+# Git history. Useful for me, useless to the running app, and can be large
+.git/
+.gitignore
+
+# Editor and OS files that serve no purpose in a container
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Documentation. The README belongs in the GitHub repo, not inside the image
+README.md
+*.md
+
+# The notebook and dataset used for training.
+# The container only needs the SAVED model, not the code that produced it or
+# the 137,860 sentence pairs it was trained on. Leaving these out keeps the
+# image small.
+*.ipynb
+*.csv
+
+# Screenshots for the README
+screenshots/
+*.gif
