@@ -1,0 +1,8 @@
+{
+  "en_max_len": 15,
+  "fr_max_len": 23,
+  "en_vocab_size": 201,
+  "fr_vocab_size": 348,
+  "lstm_units": 256,
+  "embedding_dim": 256
+}
