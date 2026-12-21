@@ -1,0 +1,346 @@
+/*
+  style.css - Styling for the English to French translator.
+
+  I kept the design deliberately simple: one centered card, one input, one output.
+  The colours come from the ZAKA orange I used in my notebook charts (#e67e22 and
+  #e74c3c) so the whole project looks like one piece of work.
+
+  Everything is defined as CSS variables at the top so that changing the palette
+  means editing one place instead of hunting through the whole file.
+*/
+
+:root {
+    --orange:      #e67e22;   /* the main accent, same as my notebook charts */
+    --orange-deep: #d35400;   /* darker shade for hover states */
+    --red:         #e74c3c;   /* errors, also from the notebook charts */
+    --ink:         #22303f;   /* main text, a navy rather than pure black */
+    --ink-soft:    #6b7c8c;   /* secondary text like labels and captions */
+    --paper:       #fdfaf6;   /* warm off-white page background */
+    --card:        #ffffff;
+    --line:        #e8e2da;   /* borders */
+
+    --radius: 12px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    /* System font stack for the body, it loads instantly because it uses fonts
+       already on the users machine */
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                 Helvetica, Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.6;
+    /* min-height rather than height so the page can still scroll on a phone */
+    min-height: 100vh;
+    padding: 2rem 1rem;
+}
+
+/* The page wrapper, capped so lines of text dont get uncomfortably wide on a
+   large monitor and centered with auto margins */
+.page {
+    max-width: 620px;
+    margin: 0 auto;
+}
+
+/* Top bar */
+
+/* Identifies the submission: ZAKA logo on the left, challenge and my ID on the
+   right. I kept it deliberately quiet, a hairline rule and muted text, so it
+   frames the page without pulling attention from the translator */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 620px;
+    margin: 0 auto 2.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.topbar-logo {
+    height: 26px;
+    width: auto;              /* keeps the aspect ratio no matter the height */
+    display: block;
+}
+
+/* Stacking the challenge name above the ID, right aligned against the logo */
+.topbar-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.35;
+}
+
+.topbar-challenge {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.topbar-id {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    letter-spacing: 0.03em;
+}
+
+/* Header */
+
+.header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.title {
+    font-family: "Fraunces", Georgia, serif;
+    font-size: clamp(1.9rem, 6vw, 2.6rem);  /* scales with the screen width */
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.75rem;
+}
+
+.arrow {
+    color: var(--orange);
+}
+
+.subtitle {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+    max-width: 44ch;         /* keeps the subtitle to a comfortable reading width */
+    margin: 0 auto;
+}
+
+/* Main panel */
+
+.panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    /* A soft shadow to lift the card off the background without looking heavy */
+    box-shadow: 0 2px 12px rgba(34, 48, 63, 0.05);
+}
+
+.field-label {
+    display: block;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 0.5rem;
+}
+
+.text-input {
+    width: 100%;
+    padding: 0.9rem 1rem;
+    font-family: inherit;    /* textareas dont inherit the body font by default */
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    resize: vertical;        /* the user can make it taller but not wider */
+    transition: border-color 0.15s ease;
+}
+
+.text-input::placeholder {
+    color: #b6bfc8;
+}
+
+/* Highlighting the border when the box is focused, this doubles as the keyboard
+   focus indicator which matters for anyone navigating without a mouse */
+.text-input:focus {
+    outline: none;
+    border-color: var(--orange);
+}
+
+.meta-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0.5rem 0 1rem;
+}
+
+.word-count {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;  /* stops the number jittering as it changes */
+}
+
+/* Turns orange once the sentence goes past the 15 word training limit */
+.word-count.over-limit {
+    color: var(--orange-deep);
+    font-weight: 600;
+}
+
+/* Button */
+
+.button {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #fff;
+    background: var(--orange);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.button:hover:not(:disabled) {
+    background: var(--orange-deep);
+}
+
+/* Visible keyboard focus ring, separate from hover so keyboard users get clear
+   feedback about where they are on the page */
+.button:focus-visible {
+    outline: 3px solid rgba(230, 126, 34, 0.4);
+    outline-offset: 2px;
+}
+
+/* Greyed out and un-clickable while a translation is in progress */
+.button:disabled {
+    background: #c9b8a8;
+    cursor: not-allowed;
+}
+
+/* Output */
+
+.output-block {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+}
+
+.output-text {
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 1.15rem;
+    line-height: 1.55;
+    color: var(--ink);
+    /* A left bar in the accent colour to visually mark this as the result,
+       rather than boxing it in and making the page feel cluttered */
+    padding-left: 0.9rem;
+    border-left: 3px solid var(--orange);
+}
+
+/* Vocabulary notice */
+
+/* Styled as information rather than an error. An unknown word isnt the users
+   fault, its the model hitting the edge of its 227 word vocabulary */
+.vocab-notice {
+    margin-top: 1rem;
+    padding: 0.75rem 0.9rem;
+    font-size: 0.85rem;
+    color: #8a5a1a;
+    background: #fdf4e8;
+    border: 1px solid #f3dcc0;
+    border-radius: 8px;
+}
+
+.vocab-explainer {
+    color: #a07a4a;
+}
+
+/* Error box */
+
+.error-box {
+    margin-top: 1rem;
+    padding: 0.75rem 0.9rem;
+    font-size: 0.9rem;
+    color: #a33227;
+    background: #fdeeec;
+    border: 1px solid #f5c9c3;
+    border-radius: 8px;
+}
+
+/* Examples */
+
+.examples {
+    margin-top: 1.75rem;
+}
+
+.examples-label {
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 0.7rem;
+}
+
+/* The example sentences are real buttons rather than styled divs, so they work
+   with the keyboard and with screen readers for free */
+.example-chip {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 0.5rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.example-chip:hover {
+    border-color: var(--orange);
+    color: var(--ink);
+}
+
+.example-chip:focus-visible {
+    outline: 2px solid rgba(230, 126, 34, 0.5);
+    outline-offset: 2px;
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+    margin-top: 2.5rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+}
+
+/* ---------- Small screens ---------- */
+
+/* Tightening the padding on phones so the card doesnt waste horizontal space */
+@media (max-width: 480px) {
+    body {
+        padding: 1.25rem 0.75rem;
+    }
+    .panel {
+        padding: 1.1rem;
+    }
+    /* Shrinking the top bar on phones so the logo and the ID still fit on one
+       line instead of wrapping awkwardly */
+    .topbar {
+        margin-bottom: 1.75rem;
+    }
+    .topbar-logo {
+        height: 20px;
+    }
+    .topbar-challenge {
+        font-size: 0.72rem;
+    }
+    .topbar-id {
+        font-size: 0.68rem;
+    }
+}
+
+/* Respecting the users system setting if they have asked for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
