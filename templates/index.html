@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English to French Translator</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <!-- Fraunces for the headings, it has a bit of warmth that suits a language
+         tool. Body text uses the system font stack so it loads instantly -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- Top bar: identifies the submission.
+         The logo sits left, the challenge and my ID sit right. -->
+    <div class="topbar">
+        <img src="{{ url_for('static', filename='images/zaka-logo.png') }}"
+             alt="ZAKA AI" class="topbar-logo">
+        <div class="topbar-meta">
+            <span class="topbar-challenge">Neural Machine Translation</span>
+            <span class="topbar-id">Machine Learning Specialization</span>
+        </div>
+    </div>
+
+    <main class="page">
+
+        <header class="header">
+            <h1 class="title">English <span class="arrow">&rarr;</span> French</h1>
+            <p class="subtitle">
+                A neural translation model trained on 137,860 sentence pairs.
+                It knows 227 English words, mostly about weather and fruit.
+            </p>
+        </header>
+
+        <section class="panel">
+
+            <!-- INPUT SIDE -->
+            <label class="field-label" for="input-text">English</label>
+            <textarea
+                id="input-text"
+                class="text-input"
+                rows="3"
+                maxlength="300"
+                placeholder="new jersey is sometimes quiet during autumn , and it is snowy in april ."
+                autofocus></textarea>
+
+            <!-- Live word counter, the model caps out at 15 words so its useful
+                 for the user to see where they are before they hit the limit -->
+            <div class="meta-row">
+                <span id="word-count" class="word-count">0 / 15 words</span>
+            </div>
+
+            <button id="translate-btn" class="button" type="button">Translate</button>
+
+            <!-- OUTPUT SIDE
+                 Hidden until there is something to show. I put the French output
+                 directly below the English input at the same width on purpose, so
+                 you can read one sentence turning into the other -->
+            <div id="output-block" class="output-block" hidden>
+                <label class="field-label">French</label>
+                <p id="output-text" class="output-text" aria-live="polite"></p>
+            </div>
+
+            <!-- Vocabulary notice.
+                 This is separate from the error box because an unknown word is not
+                 a user mistake, its a limit of the model. During evaluation I found
+                 the model silently replaced "syria" with "paris", so rather than let
+                 that confuse someone I name the words it didnt recognise -->
+            <div id="vocab-notice" class="vocab-notice" hidden>
+                <strong>Outside the vocabulary:</strong>
+                <span id="vocab-words"></span>.
+                <span id="vocab-explainer" class="vocab-explainer">
+                    The model never saw this during training, so it guessed.
+                </span>
+            </div>
+
+            <!-- Error box for empty input, sentences that are too long, or a
+                 server side failure -->
+            <div id="error-box" class="error-box" role="alert" hidden></div>
+
+        </section>
+
+        <!-- Example sentences.
+             These are here because the vocabulary is so small that a new visitor
+             has no way of guessing what the model can actually handle. Clicking one
+             fills the box, which is faster than typing and shows off the domains the
+             model is strongest at -->
+        <section class="examples">
+            <p class="examples-label">Try one of these</p>
+            <button class="example-chip" type="button">
+                california is never rainy during march , but it is sometimes hot in july .
+            </button>
+            <button class="example-chip" type="button">
+                his favorite fruit is the apple , but my favorite is the orange .
+            </button>
+            <button class="example-chip" type="button">
+                france is beautiful during summer , and it is cold in winter .
+            </button>
+        </section>
+    </main>
+
+    <script>
+        // Grabbing all the elements once at the top instead of looking them up
+        // every time, its cleaner and slightly faster
+        const inputText   = document.getElementById("input-text");
+        const translateBtn = document.getElementById("translate-btn");
+        const outputBlock = document.getElementById("output-block");
+        const outputText  = document.getElementById("output-text");
+        const vocabNotice = document.getElementById("vocab-notice");
+        const vocabWords  = document.getElementById("vocab-words");
+        const vocabExplainer = document.getElementById("vocab-explainer");
+        const errorBox    = document.getElementById("error-box");
+        const wordCount   = document.getElementById("word-count");
+
+        // The model was trained on sentences padded to 15 words
+        const MAX_WORDS = 15;
+
+        /**
+         * Updates the live word counter under the input box.
+         * Turns orange once the user goes past the limit so they get a warning
+         * before they submit rather than an error afterwards.
+         */
+        function updateWordCount() {
+            const words = inputText.value.trim().split(/\s+/).filter(w => w.length > 0);
+            wordCount.textContent = `${words.length} / ${MAX_WORDS} words`;
+            wordCount.classList.toggle("over-limit", words.length > MAX_WORDS);
+        }
+
+        /** Hides the output, vocabulary notice and error box between requests. */
+        function resetPanels() {
+            outputBlock.hidden = true;
+            vocabNotice.hidden = true;
+            errorBox.hidden = true;
+        }
+
+        /** Shows an error message to the user. */
+        function showError(message) {
+            errorBox.textContent = message;
+            errorBox.hidden = false;
+        }
+
+        /**
+         * Sends the sentence to the Flask backend and displays the translation.
+         *
+         * I use fetch instead of a normal form submit so the page never reloads,
+         * which makes the app feel much more responsive. The button is disabled
+         * while the request is in flight so an impatient user cant fire off five
+         * translations at once.
+         */
+        async function translate() {
+            const sentence = inputText.value.trim();
+            resetPanels();
+
+            // Catching empty input here as well as on the server, it saves a
+            // pointless round trip to the backend
+            if (!sentence) {
+                showError("Please enter an English sentence to translate.");
+                return;
+            }
+
+            translateBtn.disabled = true;
+            translateBtn.textContent = "Translating...";
+
+            try {
+                const response = await fetch("/translate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ sentence: sentence })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    outputText.textContent = data.translation;
+                    outputBlock.hidden = false;
+
+                    // Only showing the vocabulary notice when there is actually
+                    // something to report
+                    if (data.unknown_words && data.unknown_words.length > 0) {
+                        vocabWords.textContent = data.unknown_words.join(", ");
+                        // Matching the wording to how many words were unknown,
+                        // "this" for one and "these" for several, otherwise the
+                        // sentence reads wrong half the time
+                        vocabExplainer.textContent = data.unknown_words.length === 1
+                            ? "The model never saw this during training, so it guessed."
+                            : "The model never saw these during training, so it guessed.";
+                        vocabNotice.hidden = false;
+                    }
+                } else {
+                    showError(data.error);
+                }
+
+            } catch (err) {
+                // This fires if the network request itself failed, for instance if
+                // the server went down, rather than the server returning an error
+                showError("Could not reach the server. Please try again.");
+            } finally {
+                // finally runs whether the request succeeded or failed, so the
+                // button always gets re-enabled and never gets stuck
+                translateBtn.disabled = false;
+                translateBtn.textContent = "Translate";
+            }
+        }
+
+        // Wiring up the events
+        translateBtn.addEventListener("click", translate);
+        inputText.addEventListener("input", updateWordCount);
+
+        // Enter translates, Shift+Enter makes a new line. Its the behaviour people
+        // expect from a text box like this
+        inputText.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                translate();
+            }
+        });
+
+        // Clicking an example fills the box and translates it straight away
+        document.querySelectorAll(".example-chip").forEach(chip => {
+            chip.addEventListener("click", () => {
+                inputText.value = chip.textContent.trim();
+                updateWordCount();
+                translate();
+            });
+        });
+    </script>
+
+</body>
+</html>
