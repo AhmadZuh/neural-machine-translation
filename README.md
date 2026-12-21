@@ -1,52 +1,50 @@
 # English-to-French Neural Machine Translation
 
-A word-level LSTM translation model with a Flask API and browser interface. The project covers training in Keras, exporting a checkpoint and tokenizers, and serving the trained model in a Docker container. The app shows input length and flags words outside the model's vocabulary.
+I trained a word-level LSTM to translate short English sentences into French, then built a Flask app and packaged it with Docker. The browser interface includes example sentences, a live word count, and a warning when the input contains words the model has never seen.
 
-## Model and data
+![The translator showing an English sentence and the French translation it generated](screenshots/translator-demo.jpg)
 
-The notebook trains a sequence-to-sequence encoder–decoder on **137,860 English–French sentence pairs**. The encoder and decoder each use a 256-dimensional embedding and a 256-unit LSTM. The decoder starts from the encoder's hidden and cell states and uses teacher forcing during training. The saved model contains **1,280,604 model parameters**.
+## Model and results
 
-The course corpus centers on weather (54.0%) and fruit preferences (25.8%), based on the notebook's keyword analysis. The exploration counts 227 distinct English and 355 distinct French whitespace-separated forms. The Keras tokenizers normalize case and filter punctuation, so the model's index sizes are 201 for English and 348 for French, including padding and the applicable special tokens. Prepared sequences are 15 English and 23 French tokens long.
+The [training notebook](notebooks/translation-training.ipynb) uses 137,860 English–French sentence pairs. Weather descriptions make up 54.0% of the corpus and fruit preferences make up 25.8%, based on a keyword analysis. There are 227 distinct English and 355 distinct French forms before tokenization. After normalization and the addition of special tokens, including padding, the model's vocabulary sizes are 201 and 348.
 
-## Recorded results
+The encoder and decoder each use a 256-dimensional embedding and a 256-unit LSTM. The encoder turns the English sequence into two state vectors that initialize the French decoder. During training, the decoder receives the correct preceding French token at each step. The model has **1,280,604 parameters**, with sequences padded to 15 English and 23 French tokens.
 
-The [training notebook](notebooks/translation-training.ipynb) uses an 80/20 split with 27,572 held-out pairs, then reserves 10% of the training partition for validation. These are the saved Keras token-level accuracy and loss values from the export that includes the deployment save step.
+I trained for 30 epochs, held out 27,572 pairs for testing, and reserved 10% of the training partition for validation.
 
-| Measurement | Accuracy | Loss |
+| Measurement | Token accuracy | Loss |
 | --- | ---: | ---: |
-| Epoch 30 training | 99.94% | 0.0019 |
-| Epoch 30 validation | 99.76% | 0.0089 |
-| Post-training evaluation on the train partition | 99.94% | 0.0022 |
-| Held-out test evaluation | 99.78% | 0.0086 |
+| Training at epoch 30 | 99.94% | 0.0019 |
+| Validation at epoch 30 | 99.76% | 0.0089 |
+| Training partition after fitting | 99.94% | 0.0022 |
+| Held-out test set | 99.78% | 0.0086 |
 
-The recorded train–test gap is 0.16 percentage points. The Keras metric evaluates teacher-forced next-token predictions and includes padded positions. The notebook records five free-running examples and reports no BLEU or sentence-level accuracy. The earlier notebook export logs 99.95% training and 99.78% validation accuracy at epoch 30, with 99.79% held-out test accuracy. Those values appear in the inherited notebook commentary and the original deployment write-up. The original write-up also lists 1,287,516 parameters. Both notebook model summaries and the shipped checkpoint's layer weights give 1,280,604.
+The training and test scores differ by 0.16 percentage points. The metric scores next-token predictions with the reference French context and includes padding. The notebook also shows five examples of the model generating translations on its own.
 
-The earlier export substituted `paris` for the out-of-vocabulary word `syria`. The deployment-era notebook and the packaged model both returned `californie` in that example. The app flagged `syria` as unknown.
+## Getting inference fast enough for the web
 
-## Inference and deployment
+At inference time, the decoder has to feed back its own prediction one token at a time. I built separate encoder and decoder models from the trained Keras layers, then wrapped both calls in `tf.function` with fixed input signatures. The app warms up the graphs with a translation on startup, so the first user request can reuse them.
 
-At startup, the app loads the Keras checkpoint and rebuilds separate inference encoder and decoder models from its trained layers. The decoder greedily feeds back the previous prediction until it generates an end token or reaches the configured cap. Fixed input signatures let TensorFlow trace the encoder and decoder once. The app warms them up with one translation at startup.
+Calling Keras `.predict()` for every token was slow on the shared hosting CPU. Here is what I measured on my laptop for the same sentence with each approach.
 
-The original implementation records these approximate laptop timings for one sentence. Hosted response times depend on hardware and cold starts.
-
-| Inference approach | Recorded time |
+| Inference approach | Approximate time |
 | --- | ---: |
-| Keras `.predict()` | ~1,500 ms |
-| Direct Keras model calls | ~230 ms |
-| `tf.function`-compiled encoder and decoder | ~26 ms |
+| Keras `.predict()` | 1,500 ms |
+| Direct Keras calls | 230 ms |
+| Compiled TensorFlow graphs | 26 ms |
 
-Docker uses Python 3.11 and Gunicorn with one worker, one thread and a 120-second timeout. The unchanged requirements select TensorFlow CPU for Linux x86_64 and TensorFlow for Linux aarch64. The application accepts `POST /translate` with a JSON `sentence` field and exposes `GET /health` for readiness.
+The Docker image runs Gunicorn with one worker and one thread to keep memory use down. Its 120-second timeout gives TensorFlow and the checkpoint time to load. The dependency markers select the TensorFlow build for Linux x86_64 or aarch64, so the container can run natively on both.
 
 ## Run locally
 
-With Docker running, clone this repository and run these commands from its root.
+Clone this repository and run the following from its root. The checkpoint, tokenizers and configuration are bundled under [`model/`](model/).
 
 ```bash
 docker build -t neural-machine-translation .
 docker run --rm -p 127.0.0.1:5001:5000 neural-machine-translation
 ```
 
-Open [localhost:5001](http://localhost:5001) after the application reports that the model is ready. Try an example in the browser or call the API.
+Open [localhost:5001](http://localhost:5001) after the model loads. Pick an example or enter your own sentence and select **Translate**.
 
 ```bash
 curl http://localhost:5001/health
@@ -55,24 +53,12 @@ curl http://localhost:5001/translate \
   -d '{"sentence":"his favorite fruit is the apple , but my favorite is the orange ."}'
 ```
 
-For a native run on a compatible Linux system with Python 3.11, use the same pinned requirements.
+On a compatible Linux system with Python 3.11, you can also install `requirements.txt` in a virtual environment and run `python app.py`. The native server defaults to port 5000. Run `python translator.py` to translate the five test sentences from the command line.
 
-```bash
-python3.11 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python app.py
-```
+To run the training notebook in Colab, put `en.csv` and `fr.csv` from the [ZAKA course data folder](https://github.com/zaka-ai/machine_learning_certification/tree/main/Challenge%207) in the root of the mounted Google Drive. The notebook writes deployment files to `MyDrive/translator_deploy`.
 
-The native server defaults to port 5000. Run `python translator.py` in the same environment for the original five-sentence console smoke check. On Apple Silicon, the Linux container uses the aarch64 dependency marker.
+## Where the model struggles
 
-The checkpoint, tokenizers and configuration are included in [`model/`](model/), so local inference requires no training data download. To reproduce the original training workflow separately, open the notebook in Google Colab and place `en.csv` and `fr.csv` from the [ZAKA course data folder](https://github.com/zaka-ai/machine_learning_certification/tree/main/Challenge%207) at the root of the Google Drive mounted by the notebook. The final cell exports model files to `MyDrive/translator_deploy`.
+The app accepts up to 15 whitespace-delimited words. The small corpus works best for familiar weather and fruit sentences, and the model can drop part of a French negation or substitute a known word for an unfamiliar one. For example, it translated `syria` as `californie` and flagged `syria` as outside the vocabulary. Decoding is greedy, and the decoder relies on the encoder's final state without an attention mechanism.
 
-## Limitations
-
-- The app accepts up to 15 whitespace-delimited words. Its small vocabulary and narrow training corpus limit it to short, familiar sentence patterns.
-- Unknown words can yield plausible but incorrect substitutions. The vocabulary warning identifies the input words and decoding still returns a prediction.
-- The model sometimes drops part of a French negation or mistranslates an unfamiliar modifier. It uses greedy decoding and a single fixed encoder state, with no attention mechanism.
-- The original free-tier Render deployment reported cold starts after periods of inactivity. The local app runs from the bundled checkpoint.
-
-Developed during the **ZAKA Machine Learning Specialization**. ZAKA supplied the parallel corpus and the application displays the original ZAKA attribution.
+Built during the **ZAKA Machine Learning Specialization** using the English–French corpus supplied by ZAKA.
